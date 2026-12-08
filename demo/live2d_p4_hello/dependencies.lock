@@ -56,7 +56,7 @@ dependencies:
       type: idf
     version: 6.1.1
   live2d_p4:
-    component_hash: 2e02670cca8dc43a7799f9cf16ec0d4fa86d156cbcc0fb28593ad9acbe5b5764
+    component_hash: 5073220aa09c225e971738eaa0d7d25239ffda2f35f088336c9ffbe20c008612
     dependencies:
     - name: idf
       version: '>=5.5'
@@ -66,7 +66,7 @@ dependencies:
       type: git
     targets:
     - esp32p4
-    version: a9da6d1bd81b029b3597f1c4ce7536d4cce77e57
+    version: f6012cca623e74ac09b91620cf4f49250d6b55fd
   lvgl/lvgl:
     component_hash: 184e532558c1c45fefed631f3e235423d22582aafb4630f3e8885c35281a49ae
     dependencies: []
@@ -80,6 +80,6 @@ direct_dependencies:
 - idf
 - live2d_p4
 - lvgl/lvgl
-manifest_hash: ffbefa6f474f668b4c1ecc9602276a844d4e7f47ef28c28402e50b1e3e5c6c48
+manifest_hash: bbd1c0f8c582ca2d42b48c0b8985261d7f7a97401864aa8b6c6963e34bc68fdb
 target: esp32p4
 version: 3.0.0
