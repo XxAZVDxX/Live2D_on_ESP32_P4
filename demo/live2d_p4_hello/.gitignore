@@ -1,0 +1,28 @@
+# PlatformIO build output
+.pio/
+.pioarduino/
+
+# ESP-IDF build output
+build/
+
+# Generated sdkconfig. sdkconfig.defaults IS tracked — never ignore it.
+/sdkconfig
+/sdkconfig.old
+
+# Managed components are resolved from main/idf_component.yml on first build.
+# dependencies.lock IS tracked, it pins the component versions.
+managed_components/
+
+# Editor / OS noise
+.vscode/
+.DS_Store
+__pycache__/
+*.pyc
+
+# Compiler artifacts
+*.o
+*.d
+*.a
+*.elf
+*.bin
+*.map

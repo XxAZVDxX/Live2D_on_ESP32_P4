@@ -1,0 +1,21 @@
+## Dependencies for the Live2D demo.
+##
+## That is genuinely all it needs. The parent project pulls in ~12 more
+## components (esp_hosted, wifi_remote, libssh, esp-sr, esp_video, esp_opus,
+## esp_tinyusb, ...) because it also does Wi-Fi, SSH, wake-word and a camera.
+## None of that is involved in drawing a Live2D model on the panel.
+dependencies:
+  idf:
+    version: ">=5.5"
+
+  lvgl/lvgl:
+    version: "9.5.0"
+
+  espressif/esp_lvgl_port:
+    version: "2.9.0"
+
+  # Touch controller on the same I2C bus as the audio codec. Optional: if you
+  # remove this, drop touch_init() and the touch_task() from main.c and the
+  # model simply runs without touch tracking.
+  espressif/esp_lcd_touch_st7123:
+    version: "1.0.*"

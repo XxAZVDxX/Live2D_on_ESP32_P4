@@ -31,3 +31,28 @@ A lightweight, real-time Live2D avatar renderer running on the **ESP32-P4** micr
 - ✅ MIPI DSI display driver integration
 
 ---
+
+## Source code
+
+The full product firmware (OS, UI, Wi-Fi, OTA) is not published here, but the
+whole rendering stack is: **[`demo/live2d_p4_hello`](demo/live2d_p4_hello)** is a
+self-contained PlatformIO project that draws an animated Live2D model on the
+same 480×800 MIPI-DSI panel, with touch head/eye tracking, in about 900 KB of
+flash and 35 KB of internal RAM.
+
+```sh
+git clone https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
+cd Live2D_on_ESP32_P4/demo/live2d_p4_hello
+pio run --target upload
+```
+
+The renderer (`main/live2d_manager.c`) is plain C: it parses a pre-baked model,
+evaluates parameters and CubismPose, deforms the mesh, rasterises through the
+PPA, and hands the result straight to the DSI framebuffer — zero-copy, no Cubism
+Core, no external runtime.
+
+- [English README](demo/live2d_p4_hello/README.md) · [中文说明](demo/live2d_p4_hello/README.zh.md)
+- Converting your own model:
+  [ESP32_P4_Live2D_Convert_Tools_App](https://github.com/XxAZVDxX/ESP32_P4_Live2D_Convert_Tools_App)
+
+---

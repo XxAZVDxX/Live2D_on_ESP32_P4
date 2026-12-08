@@ -1,0 +1,68 @@
+# sdkconfig.defaults — live2d_p4_hello
+#
+# Only the knobs this demo actually depends on. If a value looks odd, the
+# comment above it explains the failure it prevents; most of them were found
+# the hard way on real hardware.
+
+# --- target / flash -------------------------------------------------------
+CONFIG_IDF_TARGET="esp32p4"
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# --- PSRAM ----------------------------------------------------------------
+# The renderer keeps three 480x800 RGB565 framebuffers (768 KB each) plus the
+# model, so everything must come out of PSRAM, and it must be fast.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
+# Default would be 32 KB. Internal RAM is only ~313 KB here and FATFS needs a
+# contiguous internal block for its VFS context; 8 KB keeps the mount working.
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=8192
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
+
+# --- caches ---------------------------------------------------------------
+CONFIG_CACHE_L2_CACHE_512KB=y
+CONFIG_CACHE_L2_CACHE_LINE_128B=y
+
+# --- FreeRTOS -------------------------------------------------------------
+CONFIG_FREERTOS_HZ=1000
+# Default 1536 overflows once the render + LVGL + worker tasks are all running
+# (stack-protection panic in IDLE1).
+CONFIG_FREERTOS_IDLE_TASK_STACKSIZE=4096
+# With this on, deleting a task that used TLS aborts the chip: the pthread
+# destructor lands in PSRAM and esp_ptr_executable() rejects it.
+# CONFIG_FREERTOS_TLSP_DELETION_CALLBACKS is not set
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=10240
+
+# --- LVGL -----------------------------------------------------------------
+# LVGL is configured through Kconfig, not a checked-in lv_conf.h. This is what
+# makes CONFIG_LV_USE_FLOAT unavailable below — see the README's pitfalls.
+CONFIG_LV_CONF_SKIP=y
+CONFIG_LV_COLOR_DEPTH_16=y
+CONFIG_LV_USE_CLIB_MALLOC=y
+CONFIG_LV_USE_CLIB_STRING=y
+CONFIG_LV_USE_CLIB_SPRINTF=y
+CONFIG_LV_OS_FREERTOS=y
+CONFIG_LV_DEF_REFR_PERIOD=15
+CONFIG_LV_DRAW_SW_DRAW_UNIT_CNT=2
+CONFIG_LV_ATTRIBUTE_FAST_MEM_USE_IRAM=y
+# Hardware PPA blits the Live2D frame into the panel framebuffer instead of
+# asking the CPU to memcpy 768 KB from PSRAM (~19 ms/frame).
+CONFIG_LVGL_PORT_ENABLE_PPA=y
+CONFIG_LV_FONT_MONTSERRAT_14=y
+CONFIG_LV_FONT_MONTSERRAT_20=y
+CONFIG_LV_FONT_MONTSERRAT_26=y
+
+# --- FATFS (SD card) ------------------------------------------------------
+# Long file names: models ship as hiyori_tex.rgb565, not 8.3 names.
+CONFIG_FATFS_LFN_STACK=y
+# Dynamic sector buffers keep FIL small, so the VFS FAT context fits in the
+# scarce internal RAM.
+CONFIG_FATFS_USE_DYN_BUFFERS=y
+# Do NOT prefer EXTRAM here: PSRAM buffers are not 128-byte cache-line
+# guaranteed, and sdmmc_read_sectors() then allocates a temporary DMA buffer per
+# sector from the ~130 KB internal DMA heap until it is exhausted.
+# CONFIG_FATFS_ALLOC_PREFER_EXTRAM is not set
+CONFIG_VFS_MAX_COUNT=16
