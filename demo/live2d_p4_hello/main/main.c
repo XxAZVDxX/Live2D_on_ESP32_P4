@@ -74,7 +74,7 @@ static const char *TAG = "demo";
 #define TOUCH_I2C_SDA      ((gpio_num_t)7)
 
 /* ---- where the model lives on the SD card ------------------------------- */
-/* Produced by tools/make_live2d_folder.command (see README §"Getting a model").
+/* Produced by the converter app (see README: Converting your own model).
  * The filenames are free-form; only the ORDER of the arguments to
  * l2d_switch_to() matters. */
 #define SD_MOUNT      "/sdcard"

@@ -55,6 +55,18 @@ dependencies:
     source:
       type: idf
     version: 6.1.1
+  live2d_p4:
+    component_hash: 2e02670cca8dc43a7799f9cf16ec0d4fa86d156cbcc0fb28593ad9acbe5b5764
+    dependencies:
+    - name: idf
+      version: '>=5.5'
+    source:
+      git: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
+      path: components/live2d_p4
+      type: git
+    targets:
+    - esp32p4
+    version: e46c7e1db6011f2d814515968fb4706c95b66491
   lvgl/lvgl:
     component_hash: 184e532558c1c45fefed631f3e235423d22582aafb4630f3e8885c35281a49ae
     dependencies: []
@@ -66,7 +78,8 @@ direct_dependencies:
 - espressif/esp_lcd_touch_st7123
 - espressif/esp_lvgl_port
 - idf
+- live2d_p4
 - lvgl/lvgl
-manifest_hash: e6254d39528c6a3ed715918bb0bfe5ca1c3b9d8d6dcf867f953379581c706730
+manifest_hash: 764ebb52ae286e22bd75129a0bfbade40255eb349b3998107f46fd53c2a87d85
 target: esp32p4
 version: 3.0.0

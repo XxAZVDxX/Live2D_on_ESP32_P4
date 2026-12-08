@@ -26,7 +26,7 @@ demo/live2d_p4_hello/
 │       └── l2d_embedded_model.h
 ├── components/esp_lcd_st7102/  屏幕驱动
 ├── sdcard/live2d/            把这些拷到 SD 卡
-└── tools/                    构建补丁 + 模型转换工具
+└── tools/                    构建补丁（编译时打入 ESP-IDF）
 ```
 
 ## 依赖写法
@@ -125,12 +125,6 @@ haru_tex2.*                  贴图页 2
 用转换工具：载入模型、选择页尺寸，直接生成可拷进 `/sdcard/live2d/` 的文件：
 
 > **[XxAZVDxX/ESP32_P4_Live2D_Convert_Tools_App](https://github.com/XxAZVDxX/ESP32_P4_Live2D_Convert_Tools_App.git)**
-
-或用仓库自带的命令行版本：
-
-```sh
-./tools/make_live2d_folder.command <你的模型目录> 512 <名称>
-```
 
 贴图必须为正方形，尺寸 256 / 512 / 1024 px。然后把 `main.c` 里的
 `l2d_switch_to()` 指向你的文件；只有一页贴图时第 1/2 页传 `NULL`。

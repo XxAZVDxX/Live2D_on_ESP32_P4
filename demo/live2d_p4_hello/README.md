@@ -28,7 +28,7 @@ demo/live2d_p4_hello/
 │       └── l2d_embedded_model.h
 ├── components/esp_lcd_st7102/  panel driver
 ├── sdcard/live2d/            put these on your SD card
-└── tools/                    build patches + model converter
+└── tools/                    build patches (patched into ESP-IDF at build time)
 ```
 
 ## The dependency
@@ -132,12 +132,6 @@ The renderer wants raw `RGB565` + separate alpha planes, not Live2D's `.moc3` +
 writes everything ready for `/sdcard/live2d/`:
 
 > **[XxAZVDxX/ESP32_P4_Live2D_Convert_Tools_App](https://github.com/XxAZVDxX/ESP32_P4_Live2D_Convert_Tools_App.git)**
-
-Or the bundled command-line equivalent:
-
-```sh
-./tools/make_live2d_folder.command <your-model-folder> 512 <name>
-```
 
 Textures must be square, 256 / 512 / 1024 px. Then point the `l2d_switch_to()`
 call in `main.c` at your files; leave page 1/2 as `NULL` if the model has only
