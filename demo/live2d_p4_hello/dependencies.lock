@@ -66,7 +66,7 @@ dependencies:
       type: git
     targets:
     - esp32p4
-    version: e46c7e1db6011f2d814515968fb4706c95b66491
+    version: a9da6d1bd81b029b3597f1c4ce7536d4cce77e57
   lvgl/lvgl:
     component_hash: 184e532558c1c45fefed631f3e235423d22582aafb4630f3e8885c35281a49ae
     dependencies: []
