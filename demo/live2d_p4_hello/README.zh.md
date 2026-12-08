@@ -36,7 +36,7 @@ dependencies:
   live2d_p4:
     git: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
     path: components/live2d_p4
-    version: v1.1.0          # 是 git ref，不是 semver 范围
+    version: v1.2.0          # 是 git ref，不是 semver 范围
     override_path: "../../../components/live2d_p4"   # 用仓库里的本地副本
 ```
 
@@ -131,5 +131,7 @@ haru_tex2.*                  贴图页 2
 
 ## 授权
 
-屏幕驱动与组件的自有代码。内置模型是 Live2D 官方 **Haru** 示例，按 Cubism SDK
-示例模型条款分发——见 [NOTICE.md](NOTICE.md)。不含也不需要 Cubism Core 二进制。
+组件与本示例的原创代码采用 **CC BY-NC 4.0**：可免费用于非商业用途，**必须署名**；
+商业使用需另行授权。内置 **Haru** 模型是另一种情况——它是 Live2D Inc. 的官方示例，
+按 Cubism SDK 示例模型条款分发。`esp_lcd_st7102` 屏幕驱动是乐鑫的代码，采用
+Apache-2.0。详见 [NOTICE.md](NOTICE.md)。不含也不需要 Cubism Core 二进制。

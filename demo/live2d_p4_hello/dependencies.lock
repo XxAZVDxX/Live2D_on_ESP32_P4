@@ -80,6 +80,6 @@ direct_dependencies:
 - idf
 - live2d_p4
 - lvgl/lvgl
-manifest_hash: 764ebb52ae286e22bd75129a0bfbade40255eb349b3998107f46fd53c2a87d85
+manifest_hash: ffbefa6f474f668b4c1ecc9602276a844d4e7f47ef28c28402e50b1e3e5c6c48
 target: esp32p4
 version: 3.0.0

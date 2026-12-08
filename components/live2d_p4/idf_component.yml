@@ -7,7 +7,7 @@
 ##     live2d_p4:
 ##       git: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
 ##       path: components/live2d_p4
-##       version: v1.1.0          # a git ref (tag/branch/commit), not semver
+##       version: v1.2.0          # a git ref (tag/branch/commit), not semver
 ##
 ## Or, if you already have the repo checked out, point at it locally:
 ##
@@ -16,12 +16,12 @@
 ##       path: ../Live2D_on_ESP32_P4/components/live2d_p4
 
 description: Real-time Live2D model renderer for ESP32-P4 MIPI-DSI panels
-version: "1.1.0"
+version: "1.2.0"
 url: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4
 repository: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
 documentation: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4/blob/main/components/live2d_p4/README.md
 issues: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4/issues
-license: MIT
+license: CC-BY-NC-4.0
 
 tags:
   - live2d

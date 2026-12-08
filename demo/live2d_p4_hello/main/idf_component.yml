@@ -6,7 +6,7 @@
 ##   live2d_p4:
 ##     git: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
 ##     path: components/live2d_p4
-##     version: v1.1.0
+##     version: v1.2.0
 ##
 ## The rest of the list is board glue: LVGL, the LVGL port, the ST7123 touch
 ## controller. None of it is required by the component — see
@@ -19,7 +19,7 @@ dependencies:
   #
   # For a `git:` dependency the component manager treats `version:` as a git
   # ref (branch, tag or commit), not as a semver range — pin it to a release
-  # tag such as `v1.1.0`. Omitting it tracks the default branch.
+  # tag such as `v1.2.0`. Omitting it tracks the default branch.
   #
   # `override_path` makes the build use the copy already present in this
   # checkout instead of cloning, so a change under components/live2d_p4/ is
@@ -27,7 +27,7 @@ dependencies:
   live2d_p4:
     git: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
     path: components/live2d_p4
-    version: v1.1.0
+    version: v1.2.0
     override_path: "../../../components/live2d_p4"
 
   lvgl/lvgl:

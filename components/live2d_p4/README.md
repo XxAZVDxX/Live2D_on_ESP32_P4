@@ -13,7 +13,7 @@ dependencies:
   live2d_p4:
     git: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
     path: components/live2d_p4
-    version: v1.1.0          # a git ref (tag/branch/commit), not semver
+    version: v1.2.0          # a git ref (tag/branch/commit), not semver
 ```
 
 `version` is optional — without it the default branch is used.
@@ -82,6 +82,8 @@ Cubism model use
 
 ## Licence
 
-MIT for this component. The demo's bundled model is Live2D's **Haru** sample,
-under the Cubism SDK sample-model terms — see the demo's `NOTICE.md`. No Cubism
-Core binary is included or needed.
+**CC BY-NC 4.0** — free for non-commercial use, credit required. Commercial use
+needs a separate licence (open an issue). The demo's bundled model is Live2D's
+**Haru** sample under the Cubism SDK sample-model terms, which is a different
+licence — see the repository [NOTICE.md](../../NOTICE.md). No Cubism Core binary
+is included or needed.

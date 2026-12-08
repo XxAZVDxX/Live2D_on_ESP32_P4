@@ -1,10 +1,16 @@
 # Notices
 
-## Renderer and panel driver
+## Original code
 
-`main/live2d_manager.c`, `main/screen_backlight.c` and `components/esp_lcd_st7102/`
-are original code from this project. Use them under the terms of the repository
-licence.
+The demo's own code — `main/main.c`, `main/sd_card.c`,
+`main/screen_backlight.c`, `main/st7102_init_cmds.h` and `tools/` — is original
+and licensed **CC BY-NC 4.0**: non-commercial use only, credit required. The
+rendering itself lives in `components/live2d_p4/` at the repository root and is
+under the same licence. See the [repository NOTICE](../../NOTICE.md).
+
+The panel driver `components/esp_lcd_st7102/` in this folder is **not** original
+work — it is Espressif Systems' driver under Apache-2.0, redistributed
+unmodified.
 
 The renderer implements the parts of the Live2D Cubism runtime it needs
 (parameter evaluation, CubismPose, deform, mask and blend) directly against the

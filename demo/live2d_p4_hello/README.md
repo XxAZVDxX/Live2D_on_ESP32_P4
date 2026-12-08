@@ -38,7 +38,7 @@ dependencies:
   live2d_p4:
     git: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
     path: components/live2d_p4
-    version: v1.1.0          # a git ref, not a semver range
+    version: v1.2.0          # a git ref, not a semver range
     override_path: "../../../components/live2d_p4"   # use the local copy
 ```
 
@@ -139,6 +139,9 @@ one page.
 
 ## Licence
 
-Own code for the panel driver and the component. The bundled model is Live2D's
-**Haru** sample, redistributed under the Cubism SDK sample-model terms — see
-[NOTICE.md](NOTICE.md). No Cubism Core binary is included or needed.
+**CC BY-NC 4.0** for the component and this demo's original code: free for
+non-commercial use, credit required. Commercial use needs a separate licence.
+The bundled **Haru** model is a separate case — it is Live2D Inc.'s sample,
+redistributed under the Cubism SDK sample-model terms. The `esp_lcd_st7102`
+panel driver is Espressif's, under Apache-2.0. See [NOTICE.md](NOTICE.md). No
+Cubism Core binary is included or needed.
