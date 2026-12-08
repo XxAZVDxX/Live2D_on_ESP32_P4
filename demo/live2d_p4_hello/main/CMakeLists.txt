@@ -1,25 +1,22 @@
-# live2d_manager.c is copied from the full application and includes its
-# dependencies by their original bare names:
+# The Live2D renderer lives in the `live2d_p4` component (components/live2d_p4
+# at the repo root), pulled in as a managed dependency through
+# main/idf_component.yml. This project only holds board glue:
 #
-#   "live2d_manager.h"   -> main/          (real)
-#   "screen_backlight.h" -> main/          (real)
-#   "settings.h"         -> main/shims/    (NVS-backed stand-in)
-#   "storage.h"          -> main/shims/    (SD-card stand-in)
-#   "bg_data.h"          -> main/shims/    (only `hiyori_bg_names`)
+#   main.c             panel + LVGL + touch + frame hand-off
+#   screen_backlight.c backlight (LEDC on GPIO20)
+#   sd_card.c          SD mount + the three l2d_port_* overrides
 #
-# So "shims" must be on the include path. It shadows nothing real, because the
-# modules it replaces are simply not compiled into this demo.
+# No renderer source is compiled here — bench it against the upstream copy by
+# changing the dependency spec, not by copying files in.
 
 idf_component_register(
     SRCS "main.c"
          "screen_backlight.c"
-         "live2d_manager.c"
-         "shims/shims.c"
+         "sd_card.c"
     INCLUDE_DIRS
          "."
-         "live2d"
-         "shims"
     REQUIRES
+         live2d_p4
          esp_lcd
          esp_lcd_touch
          esp_lcd_st7102

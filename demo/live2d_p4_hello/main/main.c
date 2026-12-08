@@ -11,12 +11,13 @@
  *      actually read it
  *
  * The heavy lifting (parsing .l2d, triangle rasterising, physics, masks,
- * blinking) lives in live2d_manager.c and is used unchanged. Everything that
- * file needs from the rest of the application — settings, SD storage, audio —
- * is provided by shims.c in a few dozen lines.
+ * blinking) lives in the live2d_p4 component, pulled in through
+ * idf_component.yml - this project only holds board glue. Everything the
+ * component needs from the rest of the application (settings, SD storage)
+ * comes from its default port layer plus the three overrides in sd_card.c.
  *
- * STEP 4 IS THE PART PEOPLE GET WRONG. See the comment on display_refr_ready_cb()
- * and README.md §"How frames reach the screen".
+ * STEP 4 IS THE PART PEOPLE GET WRONG. See the comment on
+ * display_refr_ready_cb() and README.md §"How frames reach the screen".
  * ------------------------------------------------------------------------- */
 
 #include <stdio.h>
@@ -43,9 +44,9 @@
 #include "esp_lcd_touch_st7123.h"   /* optional touch */
 #include "st7102_init_cmds.h"
 
-#include "live2d_manager.h"
+#include "live2d_p4.h"
 #include "screen_backlight.h"
-#include "shims.h"
+#include "sd_card.h"
 
 static const char *TAG = "demo";
 
@@ -75,7 +76,7 @@ static const char *TAG = "demo";
 /* ---- where the model lives on the SD card ------------------------------- */
 /* Produced by tools/make_live2d_folder.command (see README §"Getting a model").
  * The filenames are free-form; only the ORDER of the arguments to
- * hiyori_switch_to() matters. */
+ * l2d_switch_to() matters. */
 #define SD_MOUNT      "/sdcard"
 #define MODEL_L2D     SD_MOUNT "/live2d/haru.l2d"
 #define MODEL_TEX_RGB SD_MOUNT "/live2d/haru_tex.rgb565"
@@ -285,7 +286,7 @@ static void touch_init(void)
  * THE CONTRACT, in one paragraph:
  *
  *   The renderer owns a small pool of 480x800 framebuffers. It hands you one
- *   and then refuses to reuse it until you call hiyori_frame_consumed(). If you
+ *   and then refuses to reuse it until you call l2d_frame_consumed(). If you
  *   ack too early (right after lv_image_set_src()) the renderer overwrites
  *   pixels while LVGL is still blitting them — tearing and stray garbage
  *   frames. If you never ack, the renderer stalls at ~20 fps. The correct
@@ -307,13 +308,13 @@ static void display_refr_ready_cb(lv_event_t *e)
     if (!s_publish_pending) return;
     s_publish_pending = false;
     s_frames_shown++;
-    hiyori_frame_consumed();      /* "you may draw into that buffer again" */
+    l2d_frame_consumed();      /* "you may draw into that buffer again" */
 }
 
 /* Called by the renderer from its render task, once per finished frame. */
 static void frame_ready_cb(void)
 {
-    const void *fb = hiyori_get_frame_buffer();
+    const void *fb = l2d_get_frame_buffer();
     if (fb == NULL || s_img == NULL) return;
 
     /* Timeout 0: never block. esp_lvgl_port holds the LVGL mutex across the
@@ -322,7 +323,7 @@ static void frame_ready_cb(void)
     if (!lvgl_port_lock(0)) {
         /* The renderer is waiting for this frame's ack; without it every skip
          * burns a full timeout. Tell it we dropped the frame instead. */
-        hiyori_frame_dropped();
+        l2d_frame_dropped();
         return;
     }
     s_img_dsc.data = (const uint8_t *)fb;
@@ -341,16 +342,16 @@ static void lvgl_image_create(void)
 
     s_img_dsc.header.magic  = LV_IMAGE_HEADER_MAGIC;
     s_img_dsc.header.cf     = DEMO_LV_COLOR_FORMAT;
-    s_img_dsc.header.w      = HIYORI_DISP_W;
-    s_img_dsc.header.h      = HIYORI_DISP_H;
-    s_img_dsc.header.stride = HIYORI_DISP_W * 2;
-    s_img_dsc.data_size     = HIYORI_DISP_W * HIYORI_DISP_H * 2;
-    s_img_dsc.data          = (const uint8_t *)hiyori_get_frame_buffer();
+    s_img_dsc.header.w      = L2D_DISP_W;
+    s_img_dsc.header.h      = L2D_DISP_H;
+    s_img_dsc.header.stride = L2D_DISP_W * 2;
+    s_img_dsc.data_size     = L2D_DISP_W * L2D_DISP_H * 2;
+    s_img_dsc.data          = (const uint8_t *)l2d_get_frame_buffer();
 
     s_img = lv_image_create(lv_screen_active());
     lv_image_set_src(s_img, &s_img_dsc);
     lv_obj_set_pos(s_img, 0, 0);
-    lv_obj_set_size(s_img, HIYORI_DISP_W, HIYORI_DISP_H);
+    lv_obj_set_size(s_img, L2D_DISP_W, L2D_DISP_H);
 
     /* LVGL treats opa >= LV_OPA_MAX (253) as "fully opaque", and only that
      * range takes the fast path. LV_OPA_COVER is 255, which the PPA draw unit
@@ -385,7 +386,7 @@ static void touch_task(void *arg)
         /* Feed every sample, pressed or not: while pressed the renderer makes
          * the head and eyes follow the finger, and the release sample is what
          * makes the model let go and spring back. */
-        hiyori_set_touch_point(pressed ? 1 : 0, (int)pt.x, (int)pt.y);
+        l2d_set_touch_point(pressed ? 1 : 0, (int)pt.x, (int)pt.y);
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
@@ -396,13 +397,13 @@ static void touch_task(void *arg)
 
 static void load_model(void)
 {
-    /* hiyori_switch_to() is asynchronous: it copies the paths and returns, and
+    /* l2d_switch_to() is asynchronous: it copies the paths and returns, and
      * the render task does the reading/parsing. Passing "" as the .l2d path
      * means "use the model baked into flash", which this demo does not ship, so
      * if the SD card is missing you get the background and a warning log
      * instead of a crash. */
     ESP_LOGI(TAG, "queuing model load from %s", MODEL_L2D);
-    hiyori_switch_to(MODEL_L2D,
+    l2d_switch_to(MODEL_L2D,
                      MODEL_TEX_RGB, MODEL_TEX_A,
                      MODEL_TEX1_RGB, MODEL_TEX1_A,
                      MODEL_TEX2_RGB, MODEL_TEX2_A,
@@ -420,8 +421,8 @@ void app_main(void)
 {
     ESP_LOGI(TAG, "live2d_p4_hello starting");
 
-    shims_init();       /* settings (NVS) + SD card mount */
-
+    /* l2d_create() calls the component's l2d_port_init(), which this demo
+     * overrides in sd_card.c to mount the SD card. */
     i2c_init();
     lcd_init();
     touch_init();
@@ -429,12 +430,12 @@ void app_main(void)
 
     /* Renderer: allocates 3x 768 KB framebuffers in PSRAM and starts its
      * render task. It boots with NO model ("null state") and just clears the
-     * screen until hiyori_switch_to() is applied. */
-    ESP_ERROR_CHECK(hiyori_create());
+     * screen until l2d_switch_to() is applied. */
+    ESP_ERROR_CHECK(l2d_create());
 
     /* Must be set before the first model load so the very first frame is
      * published. */
-    hiyori_set_frame_cb(frame_ready_cb);
+    l2d_set_frame_cb(frame_ready_cb);
 
     lvgl_image_create();
     load_model();
@@ -448,9 +449,9 @@ void app_main(void)
         vTaskDelay(pdMS_TO_TICKS(5000));
         ESP_LOGI(TAG, "frames shown=%lu model=\"%s\" bg=%d res=%d heap=%u",
                  (unsigned long)s_frames_shown,
-                 hiyori_model_name(),
-                 hiyori_get_background(),
-                 hiyori_get_resolution(),
+                 l2d_model_name(),
+                 l2d_get_background(),
+                 l2d_get_resolution(),
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     }
 }

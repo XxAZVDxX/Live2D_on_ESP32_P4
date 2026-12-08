@@ -10,7 +10,8 @@
  * rasterize drawables back-to-front with alpha blending -> LVGL image.
  */
 
-#include "live2d_manager.h"
+#include "live2d_p4.h"
+#include "live2d_p4_port.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_lcd_panel_ops.h"
@@ -27,20 +28,24 @@
 #include <stdlib.h>
 #include <errno.h>
 #include <string.h>
-#include "settings.h"
-#include "storage.h"
 
-static const char *TAG = "hiyori";
+static const char *TAG = "live2d";
 
 #define TEX_SZ_DEF 512
-#define RB_W   HIYORI_FB_W
-#define RB_H   HIYORI_FB_H
+#define RB_W   L2D_FB_W
+#define RB_H   L2D_FB_H
 
 #include "l2d_embedded_model.h"
 #if L2D_HAVE_EMBEDDED_MODEL
+#if __has_include("hiyori_data.h")
 #include "hiyori_data.h"
 #endif
-#include "bg_data.h"
+#endif
+
+/* Legacy index-based background slots. The bitmaps they used to point at are
+ * gone: those indices now render the solid fallback. The count is kept because
+ * it doubles as the index of the animated gradient slot (BG_ANIM_SLOT). */
+#define L2D_BG_COUNT 5
 
 /* ---------------- state ---------------- */
 static float touchSensitive = 40.0f; /* touch-sensitive drawables (0/1), size D */
@@ -77,7 +82,7 @@ static volatile int s_disp_idx = 0;  /* buffer LVGL may read (most recent comple
 static volatile int s_held_idx = -1;
 /* 1 while LVGL has not yet acknowledged the buffer pointed to by s_disp_idx.
  * The render loop waits for it before recycling that buffer (see
- * hiyori_frame_consumed()), with a timeout so a stalled consumer only slows
+ * l2d_frame_consumed()), with a timeout so a stalled consumer only slows
  * the loop down instead of deadlocking it.
  *
  * The wait is bounded by a *fixed deadline*, not by a fresh 60 ms window per
@@ -95,7 +100,7 @@ static volatile int s_frame_pending = 0;
  * render loop only; see the wait in hiyori_task(). */
 static volatile int64_t s_disp_done_us = 0;
 static void     (*s_frame_cb)(void) = NULL;
-/* Handoff-rate accumulator for hiyori_frame_consumed(). Kept at file scope so
+/* Handoff-rate accumulator for l2d_frame_consumed(). Kept at file scope so
  * the pause/resume path can reset the window: the loop stops publishing while
  * paused, and a window that spans the pause would report a bogus rate (the
  * "fps: 1.42" reading) as its first sample after resuming. */
@@ -104,10 +109,10 @@ static uint32_t s_fps_n = 0;
 
 /* Legacy index-based background slots remain accepted by the manager API, but
  * carry no bitmaps any more: the pickers expose only SD-card images, so those
- * slots render the solid fallback. HIYORI_BG_COUNT is still the animated
+ * slots render the solid fallback. L2D_BG_COUNT is still the animated
  * gradient's slot index. */
-#define BG_ANIM_SLOT HIYORI_BG_COUNT
-#define BG_TOTAL     (HIYORI_BG_COUNT + 1)
+#define BG_ANIM_SLOT L2D_BG_COUNT
+#define BG_TOTAL     (L2D_BG_COUNT + 1)
 
 static const uint16_t *s_bg = NULL;   /* background used for the current frame */
 static volatile int s_bg_idx = 0;     /* selected background index */
@@ -204,7 +209,7 @@ static int s_mw = MASK_W, s_mh = MASK_H;  /* clip-mask resolution = render / 2 *
 static uint16_t *s_rb = NULL;             /* render target for downscaled modes */
 static ppa_client_handle_t s_ppa_srm = NULL;   /* hardware scaler for reduced-res modes */
 static volatile int s_res_pending = 0;    /* queued resolution change */
-static volatile int s_res_mode = HIYORI_RES_HIGH;
+static volatile int s_res_mode = L2D_RES_HIGH;
 
 /* When set, no model is loaded yet: the renderer draws only the background
  * ("null" boot state) and skips all character rasterization. Cleared as soon
@@ -732,37 +737,37 @@ static uint8_t *l2d_read_file(const char *path, size_t *out_len)
      * USB 交接任务只可能在两次读之间插进来（下一次 acquire 失败 → 返回
      * NULL → 上层优雅回退到内置模型），绝不会在读的中途把 FAT 卷拆掉 ——
      * 那正是「插 Type-C 无限重启」的成因。 */
-    if (!storage_sd_acquire()) {
+    if (!l2d_port_sd_acquire()) {
         ESP_LOGW(TAG, "SD busy (USB host), skip read: %s", path);
         return NULL;
     }
     FILE *f = fopen(path, "rb");
     if (f == NULL) {
         ESP_LOGW(TAG, "read failed: fopen(%s) errno=%d", path, errno);
-        storage_sd_release();
+        l2d_port_sd_release();
         return NULL;
     }
     if (fseek(f, 0, SEEK_END) != 0) {
         ESP_LOGW(TAG, "read failed: fseek(%s) errno=%d", path, errno);
-        fclose(f); storage_sd_release();
+        fclose(f); l2d_port_sd_release();
         return NULL;
     }
     long sz = ftell(f);
     if (sz <= 0) {
         ESP_LOGW(TAG, "read failed: ftell(%s) = %ld", path, sz);
-        fclose(f); storage_sd_release();
+        fclose(f); l2d_port_sd_release();
         return NULL;
     }
     rewind(f);
     uint8_t *buf = (uint8_t *)l2d_alloc((size_t)sz);
     if (buf == NULL) {
         ESP_LOGW(TAG, "read failed: alloc %ld bytes for %s", sz, path);
-        fclose(f); storage_sd_release();
+        fclose(f); l2d_port_sd_release();
         return NULL;
     }
     size_t rd = fread(buf, 1, (size_t)sz, f);
     fclose(f);
-    storage_sd_release();
+    l2d_port_sd_release();
     if (rd != (size_t)sz) {
         /* 短读几乎总是 SD 层读块失败：内部 DMA 堆不足时
          * sdmmc_read_sectors() 会静默失败，FATFS 只看到一次坏读。 */
@@ -3583,7 +3588,7 @@ static void hiyori_task(void *arg)
         } else if (s_bg_none) {
             s_anim_bg = 0;
             s_bg = NULL;
-        } else if (bi < HIYORI_BG_COUNT) {
+        } else if (bi < L2D_BG_COUNT) {
             /* Index-based slot: the bitmaps were dropped from flash, so this
              * renders the solid fallback rather than an embedded scene. */
             s_anim_bg = 0;
@@ -3688,7 +3693,7 @@ static void hiyori_task(void *arg)
                             ESP_CACHE_MSYNC_FLAG_DIR_M2C);
             hiyori_upscale(s_disp_buf[s_render_idx], s_rb);
             esp_cache_msync(s_disp_buf[s_render_idx],
-                            (size_t)HIYORI_DISP_W * HIYORI_DISP_H * 2,
+                            (size_t)L2D_DISP_W * L2D_DISP_H * 2,
                             ESP_CACHE_MSYNC_FLAG_DIR_C2M);
         }
 
@@ -3741,7 +3746,7 @@ static void hiyori_task(void *arg)
     }
 }
 
-void hiyori_set_touch_point(int pressed, int x, int y)
+void l2d_set_touch_point(int pressed, int x, int y)
 {
     portENTER_CRITICAL(&s_touch_input_mux);
     s_touch_input_down = pressed != 0;
@@ -3750,12 +3755,12 @@ void hiyori_set_touch_point(int pressed, int x, int y)
     portEXIT_CRITICAL(&s_touch_input_mux);
 }
 
-const void *hiyori_get_frame_buffer(void)
+const void *l2d_get_frame_buffer(void)
 {
     return s_disp_buf[s_disp_idx];
 }
 
-void hiyori_frame_consumed(void)
+void l2d_frame_consumed(void)
 {
     /* Anchor the recycle deadline to the moment LVGL actually released the
      * buffer, so the fallback wait in hiyori_task() is measured per published
@@ -3777,7 +3782,7 @@ void hiyori_frame_consumed(void)
     }
 }
 
-void hiyori_frame_dropped(void)
+void l2d_frame_dropped(void)
 {
     /* The consumer refused this frame (LVGL busy, view hidden, ...), so it was
      * never blitted and its buffer is reusable immediately - that is exactly
@@ -3788,26 +3793,26 @@ void hiyori_frame_dropped(void)
     s_held_idx = -1;
 }
 
-void hiyori_set_frame_cb(void (*cb)(void))
+void l2d_set_frame_cb(void (*cb)(void))
 {
     s_frame_cb = cb;
 }
 
-int hiyori_get_background(void)
+int l2d_get_background(void)
 {
     return s_bg_idx;
 }
 
-void hiyori_set_background_file(const char *path)
+void l2d_set_background_file(const char *path)
 {
     snprintf(s_sw_bg, sizeof(s_sw_bg), "%s", path != NULL ? path : "");
     s_bg_sd_pending = 1;
 
     /* Remember the SD file; an empty path selects the solid fallback. */
-    settings_set_str("bg_file", path != NULL ? path : "");
+    l2d_port_settings_set_str("bg_file", path != NULL ? path : "");
 }
 
-int hiyori_get_resolution(void)
+int l2d_get_resolution(void)
 {
     return s_res_mode;
 }
@@ -3827,8 +3832,8 @@ static void hiyori_resize_masks(void)
 static void hiyori_apply_resolution(void)
 {
     switch (s_res_mode) {
-        case HIYORI_RES_LOW:    s_rw = RB_W / 4; s_rh = RB_H / 4; break;  /* 120x200 */
-        case HIYORI_RES_MEDIUM: s_rw = RB_W / 2; s_rh = RB_H / 2; break;  /* 240x400 */
+        case L2D_RES_LOW:    s_rw = RB_W / 4; s_rh = RB_H / 4; break;  /* 120x200 */
+        case L2D_RES_MEDIUM: s_rw = RB_W / 2; s_rh = RB_H / 2; break;  /* 240x400 */
         default:                s_rw = RB_W;     s_rh = RB_H;     break;  /* 480x800 */
     }
     s_rscale = RB_W / s_rw;   /* 1, 2 or 4 */
@@ -3865,7 +3870,7 @@ static void hiyori_upscale(uint16_t *dst, const uint16_t *src)
             },
             .out = {
                 .buffer       = dst,
-                .buffer_size  = (uint32_t)HIYORI_DISP_W * HIYORI_DISP_H * 2,
+                .buffer_size  = (uint32_t)L2D_DISP_W * L2D_DISP_H * 2,
                 .pic_w        = (uint32_t)RB_W,
                 .pic_h        = (uint32_t)RB_H,
                 .block_offset_x = 0,
@@ -3919,14 +3924,14 @@ static void hiyori_apply_bg_switch(void)
     s_full_repaint = 2;
 
     /* 整帧背景是一大块读，同样登记成 SD 读者。 */
-    if (!storage_sd_acquire()) {
+    if (!l2d_port_sd_acquire()) {
         ESP_LOGW(TAG, "bg: SD busy (USB host), skip %s", s_sw_bg);
         return;
     }
     FILE *f = fopen(s_sw_bg, "rb");
     if (f == NULL) {
         ESP_LOGW(TAG, "bg: cannot open %s", s_sw_bg);
-        storage_sd_release();
+        l2d_port_sd_release();
         return;
     }
     if (s_bg_sd == NULL) {
@@ -3934,13 +3939,13 @@ static void hiyori_apply_bg_switch(void)
         if (s_bg_sd == NULL) {
             ESP_LOGE(TAG, "bg: no PSRAM for SD background");
             fclose(f);
-            storage_sd_release();
+            l2d_port_sd_release();
             return;
         }
     }
     size_t got = fread(s_bg_sd, 1, (size_t)RB_W * RB_H * 2, f);
     fclose(f);
-    storage_sd_release();
+    l2d_port_sd_release();
     if (got != (size_t)RB_W * RB_H * 2) {
         ESP_LOGW(TAG, "bg: short read (%u/%u bytes) from %s",
                  (unsigned)got, (unsigned)(RB_W * RB_H * 2), s_sw_bg);
@@ -3963,7 +3968,7 @@ static void hiyori_apply_switch(void)
 #if L2D_HAVE_EMBEDDED_MODEL
         if (ok) snprintf(s_model_name, sizeof(s_model_name), "haru");
 #endif
-    } else if (!storage_sd_acquire()) {
+    } else if (!l2d_port_sd_acquire()) {
         /* 卡正在 USB 主机手上：本次切换整体放弃（下面的失败分支会回退到内置
          * 模型），而不是让 7 次 l2d_read_file 各自去抢名额、读到一半失败。 */
         ESP_LOGW(TAG, "model switch skipped: SD is with the USB host");
@@ -4039,7 +4044,7 @@ static void hiyori_apply_switch(void)
             }
         }
         free(b_l2d); free(b_rgb); free(b_alpha); free(b_rgb1); free(b_alpha1); free(b_rgb2); free(b_alpha2);
-        storage_sd_release();
+        l2d_port_sd_release();
     }
 
     if (ok) {
@@ -4087,7 +4092,7 @@ static void hiyori_apply_switch(void)
     s_no_model = 0;
 }
 
-void hiyori_switch_to(const char *l2d_path, const char *rgb_path, const char *alpha_path,
+void l2d_switch_to(const char *l2d_path, const char *rgb_path, const char *alpha_path,
                       const char *rgb1_path, const char *alpha1_path,
                       const char *rgb2_path, const char *alpha2_path,
                       const char *motion_path)
@@ -4103,7 +4108,7 @@ void hiyori_switch_to(const char *l2d_path, const char *rgb_path, const char *al
     s_switch_pending = 1;
 }
 
-const char *hiyori_model_name(void)
+const char *l2d_model_name(void)
 {
     return s_model_name;
 }
@@ -4140,11 +4145,20 @@ static void hiyori_free_startup_buffers(void)
     s_held_idx = -1;
 }
 
-esp_err_t hiyori_create(void)
+esp_err_t l2d_create(void)
 {
     if (s_task != NULL || s_fb != NULL || s_disp_buf[0] != NULL ||
             s_disp_buf[1] != NULL || s_disp_buf[2] != NULL || s_rb != NULL) {
         return ESP_ERR_INVALID_STATE;
+    }
+
+    /* Let the platform layer bring up whatever it owns (NVS, SD card, ...)
+     * before any hook below reads a setting or a model file. A failure is not
+     * fatal: the renderer still draws the background. */
+    esp_err_t ierr = l2d_port_init();
+    if (ierr != ESP_OK) {
+        ESP_LOGW(TAG, "l2d_port_init() failed (%s); continuing without storage",
+                 esp_err_to_name(ierr));
     }
 
     srand((unsigned)esp_timer_get_time());  /* seed random pose generator */
@@ -4152,7 +4166,7 @@ esp_err_t hiyori_create(void)
      * possibly still being flushed by LVGL, and one we rasterise into. 768 KiB
      * each (~2.3 MiB) which the ~14 MiB of free PSRAM absorbs easily. */
     for (int i = 0; i < 3; i++) {
-        s_disp_buf[i] = (uint16_t *)l2d_alloc((size_t)HIYORI_DISP_W * HIYORI_DISP_H * 2);
+        s_disp_buf[i] = (uint16_t *)l2d_alloc((size_t)L2D_DISP_W * L2D_DISP_H * 2);
     }
     /* scratch buffer used for the reduced-resolution modes (s_rw x s_rh, then
      * nearest-neighbour upscaled into the display buffer). */
@@ -4190,10 +4204,10 @@ esp_err_t hiyori_create(void)
     }
 
     /* Start on the solid no-selection background; SD-card images are restored
-     * by hiyori_create()'s tail from NVS. */
+     * by l2d_create()'s tail from NVS. */
     s_bg = NULL;
     for (int b = 0; b < 3; b++) {
-        for (size_t i = 0; i < (size_t)HIYORI_DISP_W * HIYORI_DISP_H; i++) {
+        for (size_t i = 0; i < (size_t)L2D_DISP_W * L2D_DISP_H; i++) {
             s_disp_buf[b][i] = 0x1082;
         }
         esp_cache_msync(s_disp_buf[b], (size_t)RB_W * RB_H * 2,
@@ -4208,7 +4222,7 @@ esp_err_t hiyori_create(void)
     ESP_LOGI(TAG, "started in null state (background only); waiting for the saved model");
 
     hiyori_render();
-    esp_cache_msync(s_disp_buf[0], (size_t)HIYORI_DISP_W * HIYORI_DISP_H * 2,
+    esp_cache_msync(s_disp_buf[0], (size_t)L2D_DISP_W * L2D_DISP_H * 2,
                     ESP_CACHE_MSYNC_FLAG_DIR_C2M);
 
     /* create the two band workers (one per core) and their completion gate */
@@ -4277,17 +4291,17 @@ esp_err_t hiyori_create(void)
          * persisted, so a device that was ever switched to HIGH would boot
          * straight back into ~19 fps and never recover. LOW is still honoured
          * for anyone who explicitly wants the extra headroom. */
-        int mode = (int)settings_get_i32("res_mode", HIYORI_RES_MEDIUM);
-        if (mode < HIYORI_RES_HIGH) mode = HIYORI_RES_HIGH;
-        if (mode > HIYORI_RES_LOW) mode = HIYORI_RES_LOW;
-        if (mode < HIYORI_RES_MEDIUM) mode = HIYORI_RES_MEDIUM;  /* HIGH == 0 */
+        int mode = (int)l2d_port_settings_get_i32("res_mode", L2D_RES_MEDIUM);
+        if (mode < L2D_RES_HIGH) mode = L2D_RES_HIGH;
+        if (mode > L2D_RES_LOW) mode = L2D_RES_LOW;
+        if (mode < L2D_RES_MEDIUM) mode = L2D_RES_MEDIUM;  /* HIGH == 0 */
         s_res_mode = mode;
         s_res_pending = 1;
     }
 
     char bgfile[160];
-    if (settings_get_str("bg_file", bgfile, sizeof(bgfile), "") && bgfile[0]) {
-        hiyori_set_background_file(bgfile);
+    if (l2d_port_settings_get_str("bg_file", bgfile, sizeof(bgfile), "") && bgfile[0]) {
+        l2d_set_background_file(bgfile);
     } else {
         s_bg_sd_active = 0;
         s_bg_none = 1;

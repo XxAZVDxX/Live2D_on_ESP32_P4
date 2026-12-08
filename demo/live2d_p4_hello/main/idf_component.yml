@@ -1,12 +1,34 @@
 ## Dependencies for the Live2D demo.
 ##
-## That is genuinely all it needs. The parent project pulls in ~12 more
-## components (esp_hosted, wifi_remote, libssh, esp-sr, esp_video, esp_opus,
-## esp_tinyusb, ...) because it also does Wi-Fi, SSH, wake-word and a camera.
-## None of that is involved in drawing a Live2D model on the panel.
+## The renderer itself is a managed component, not a file copied into main/.
+## That single dependency is what this demo is here to demonstrate:
+##
+##   live2d_p4:
+##     git: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
+##     path: components/live2d_p4
+##     version: v1.1.0
+##
+## The rest of the list is board glue: LVGL, the LVGL port, the ST7123 touch
+## controller. None of it is required by the component — see
+## components/live2d_p4/idf_component.yml for the component's own dependencies.
 dependencies:
   idf:
     version: ">=5.5"
+
+  # The Live2D renderer, taken from the repository that also holds this demo.
+  #
+  # For a `git:` dependency the component manager treats `version:` as a git
+  # ref (branch, tag or commit), not as a semver range — pin it to a release
+  # tag such as `v1.1.0`. Omitting it tracks the default branch.
+  #
+  # `override_path` makes the build use the copy already present in this
+  # checkout instead of cloning, so a change under components/live2d_p4/ is
+  # picked up immediately. Delete it to build exactly what is published.
+  live2d_p4:
+    git: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
+    path: components/live2d_p4
+    version: v1.1.0
+    override_path: "../../../components/live2d_p4"
 
   lvgl/lvgl:
     version: "9.5.0"

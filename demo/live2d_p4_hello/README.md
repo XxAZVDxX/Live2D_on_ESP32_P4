@@ -6,9 +6,10 @@ Draws an animated Live2D (Cubism 3) model on a 480×800 MIPI-DSI panel at 20 fps
 with an ESP32-P4, using ~7 % of RAM and ~5 % of flash. Touch the screen and the
 model's head and eyes follow your finger.
 
-This folder is a complete, self-contained PlatformIO project — clone it and run
-`pio run`. The renderer is trimmed down to only what this demo uses; everything
-board-specific lives in `main/main.c` and `main/shims/`.
+This folder is a complete PlatformIO project, but it no longer contains the
+renderer: the renderer is the **`live2d_p4` managed component**, pulled in by
+`main/idf_component.yml`. Everything left in `main/` is board glue, and reading
+it is the point of the demo — this is how you consume the component.
 
 ```
 demo/live2d_p4_hello/
@@ -18,30 +19,55 @@ demo/live2d_p4_hello/
 ├── partitions.csv
 ├── NOTICE.md                 licence + bundled-model terms
 ├── main/
-│   ├── main.c                ← the only file you should want to read
-│   ├── CMakeLists.txt
-│   ├── idf_component.yml
-│   ├── live2d_manager.c/.h   the renderer
+│   ├── main.c                ← panel, LVGL, touch, frame pump (~450 lines)
+│   ├── sd_card.c/.h          ← the port overrides: SD mount + mutex
 │   ├── screen_backlight.c/.h
 │   ├── st7102_init_cmds.h
-│   ├── live2d/
-│   │   └── l2d_embedded_model.h
-│   └── shims/                ← the 11 symbols the renderer needs
-│       ├── shims.c
-│       ├── settings.h        NVS key/value
-│       ├── storage.h         SD card
-│       └── bg_data.h         just `hiyori_bg_names`
+│   ├── idf_component.yml     ← the live2d_p4 dependency
+│   └── live2d/
+│       └── l2d_embedded_model.h
 ├── components/esp_lcd_st7102/  panel driver
 ├── sdcard/live2d/            put these on your SD card
 └── tools/                    build patches + model converter
 ```
+
+## The dependency
+
+```yaml
+dependencies:
+  live2d_p4:
+    git: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
+    path: components/live2d_p4
+    version: v1.1.0          # a git ref, not a semver range
+    override_path: "../../../components/live2d_p4"   # use the local copy
+```
+
+`override_path` makes the build use the copy in this checkout, so a change under
+`components/live2d_p4/` takes effect immediately. Delete that line to build
+exactly what is published.
+
+## What the demo has to supply
+
+The component never touches the SD card or the panel itself. It ships weak
+defaults for the two things it needs from the application, and `main/sd_card.c`
+overrides them:
+
+| Override | Why the demo needs its own |
+|---|---|
+| `l2d_port_init()` | mounts the SD card at `/sdcard` (LDO ch4, SDMMC slot 0) |
+| `l2d_port_sd_acquire()` / `_release()` | takes a mutex around multi-file model reads |
+| `l2d_port_sd_ready()` | reports the real mount state |
+
+Settings stay on the component's default (NVS namespace `live2d`) — the demo
+does not override those. See
+[`components/live2d_p4/include/live2d_p4_port.h`](../../components/live2d_p4/include/live2d_p4_port.h).
 
 ## Features
 
 - Renders a pre-baked Live2D model from SD at 480×800, 20 fps
 - Touch head/eye tracking (ST7123, 20 ms polling)
 - Motions, blinks, breathing and idle animation baked into the model
-- No Cubism Core, no external runtime — the renderer is plain C in this repo
+- No Cubism Core, no external runtime
 
 ## Hardware
 
@@ -56,7 +82,7 @@ board, plus a microSD card.
 | SD (SDMMC slot 0) | CLK 43, CMD 44, D0–D3 39–42 |
 
 The MIPI-DSI PHY needs LDO channel 3 at 2500 mV, and the SD pads need LDO
-channel 4. Both are already handled in `main.c` and `shims.c`.
+channel 4. Both are handled in `main.c` and `sd_card.c`.
 
 ## Build
 
@@ -75,8 +101,8 @@ Healthy boot looks like this:
 ```
 I (xxx) st7102: Panel initialized
 I (xxx) main: ZERO-COPY OK: LVGL draw buffer IS the DSI framebuffer
-I (xxx) shims: SD card mounted at /sdcard
-I (xxx) main: model loaded: haru
+I (xxx) sd_card: SD card mounted at /sdcard
+I (xxx) live2d: model loaded: haru
 I (xxx) main: frames=120 model=1 bg=0 res=1 psram free=...
 ```
 
@@ -113,11 +139,12 @@ Or the bundled command-line equivalent:
 ./tools/make_live2d_folder.command <your-model-folder> 512 <name>
 ```
 
-Textures must be square, 256 / 512 / 1024 px. Then point the `MODEL_*` defines
-in `main.c` at your files; leave page 1/2 as `""` if the model has only one page.
+Textures must be square, 256 / 512 / 1024 px. Then point the `l2d_switch_to()`
+call in `main.c` at your files; leave page 1/2 as `NULL` if the model has only
+one page.
 
 ## Licence
 
-Own code for the renderer and panel driver. The bundled model is Live2D's
+Own code for the panel driver and the component. The bundled model is Live2D's
 **Haru** sample, redistributed under the Cubism SDK sample-model terms — see
 [NOTICE.md](NOTICE.md). No Cubism Core binary is included or needed.

@@ -1,0 +1,39 @@
+## live2d_p4 — Live2D renderer for ESP32-P4
+##
+## Published as an ESP-IDF managed component. Consume it from any ESP-IDF or
+## PlatformIO project with a single line in your own idf_component.yml:
+##
+##   dependencies:
+##     live2d_p4:
+##       git: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
+##       path: components/live2d_p4
+##       version: v1.1.0          # a git ref (tag/branch/commit), not semver
+##
+## Or, if you already have the repo checked out, point at it locally:
+##
+##   dependencies:
+##     live2d_p4:
+##       path: ../Live2D_on_ESP32_P4/components/live2d_p4
+
+description: Real-time Live2D model renderer for ESP32-P4 MIPI-DSI panels
+version: "1.1.0"
+url: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4
+repository: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4.git
+documentation: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4/blob/main/components/live2d_p4/README.md
+issues: https://github.com/XxAZVDxX/Live2D_on_ESP32_P4/issues
+license: MIT
+
+tags:
+  - live2d
+  - avatar
+  - graphics
+  - mipi-dsi
+  - esp32p4
+  - renderer
+
+targets:
+  - esp32p4
+
+dependencies:
+  idf:
+    version: ">=5.5"

@@ -6,7 +6,7 @@
 #include "esp_check.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
-#include "settings.h"
+#include "live2d_p4_port.h"
 
 #define BACKLIGHT_GPIO          GPIO_NUM_20
 #define BACKLIGHT_LEDC_MODE     LEDC_LOW_SPEED_MODE
@@ -45,7 +45,7 @@ esp_err_t screen_backlight_init(void)
     };
     ESP_RETURN_ON_ERROR(ledc_channel_config(&channel_config), TAG, "LEDC channel init failed");
 
-    int32_t saved_brightness = settings_get_i32("scr_brightness", 100);
+    int32_t saved_brightness = l2d_port_settings_get_i32("scr_brightness", 100);
     if (saved_brightness < 0) saved_brightness = 0;
     if (saved_brightness > 100) saved_brightness = 100;
     portENTER_CRITICAL(&s_brightness_lock);
